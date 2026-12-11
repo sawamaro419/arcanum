@@ -1,242 +1,42 @@
-<!doctype html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ARCANUM</title>
-<style>
-*{box-sizing:border-box}
-body{
-margin:0;
-background:radial-gradient(ellipse at top,#303044,#101018 65%);
-color:#eee5d5;
-font:16px system-ui,sans-serif;
-min-height:100vh;
-padding:24px 18px
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ARCANUM</title><style>*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#303044,#101018 65%);color:#eee5d5;font:16px system-ui,sans-serif;min-height:100vh;padding:24px 18px}main{max-width:480px;margin:auto}header{text-align:center;padding:25px 0}h1{font:36px Georgia,serif;letter-spacing:6px;color:#dfc18a;margin:12px 0}small,label{color:#c1ad89}section{border:1px solid #63543b;border-radius:16px;padding:20px;background:#171720}input,button{width:100%;padding:14px;margin:8px 0;border-radius:8px;font:inherit}input{background:#101018;color:white;border:1px solid #63543b}button{background:#c9ab70;color:#18140e;border:0;font-weight:bold;cursor:pointer}button.alt{background:transparent;color:#dfc18a;border:1px solid #c9ab70}button:disabled{opacity:.5}p{overflow-wrap:anywhere}li{padding:12px 0;border-bottom:1px solid #40382c;list-style:none}ul{padding:0}#code{font-size:32px;letter-spacing:7px;text-align:center;color:#dfc18a}#msg{color:#f2c997;min-height:24px} [hidden]{display:none!important}select{width:100%;padding:12px;background:#101018;color:#eee5d5;border:1px solid #63543b;border-radius:8px;margin:6px 0;font:inherit}#arena{margin-top:16px}.entry{padding:12px;border:1px solid #63543b;border-radius:10px;margin:8px 0}.odds{float:right;color:#dfc18a;font-size:22px}#choices label{display:block;padding:4px}#choices input{width:auto;margin-right:8px}#raceMsg{color:#f2c997}</style></head><body><main><header><div style="font-size:48px;color:#dfc18a">✧</div><h1>ARCANUM</h1><small>ONLINE CARD ARENA</small></header><section id="home"><label for="nick">PLAYER NAME</label><input id="nick" maxlength="20" placeholder="ニックネーム"><button id="create">ルームを作成する</button><p style="text-align:center">OR</p><label for="room">ROOM CODE</label><input id="room" inputmode="numeric" maxlength="6" placeholder="6桁のコード"><button class="alt" id="join">ルームに参加する</button><small>最大7人・換金不可のゲーム内ポイント</small></section><section id="lobby" hidden><small>ROOM CODE</small><div id="code"></div><button class="alt" id="copy">コードをコピー</button><p id="status"></p><h3 id="count"></h3><ul id="players"></ul><button class="alt" id="back">ロビー表示を閉じる</button><small>閉じても参加枠は残ります。</small></section><section id="arena" hidden><small>RACE ARENA · VER 0.2</small><h2 id="raceTitle"></h2><div id="setup" hidden><label>開催方式</label><select id="mode"><option value="random">ランダム</option><option value="host">ディーラー指定</option></select><div id="custom" hidden><select id="distance"><option>1000</option><option>2000</option><option>3000</option></select><select id="environment"></select><div id="choices"></div></div><button id="makeRace">レースを作成</button></div><p id="conditions"></p><div id="entries"></div><div id="betPanel" hidden><label>単勝・出場カード</label><select id="pick"></select><input id="amount" type="number" min="1" step="1" placeholder="ベットするPT"><button id="bet">ベット確定</button><small>払い戻しは締切時のオッズで計算</small></div><button id="start" hidden>受付締切・レース開始</button><div id="results"></div><p id="raceMsg" role="status"></p></section><p id="msg" role="status"></p></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
+const $=id=>document.getElementById(id);let db,active='',timer,busy=false;const say=s=>$('msg').textContent=s;try{db=supabase.createClient('https://yxzhkjmissfiqoxokurp.supabase.co','sb_publishable_bvpIO8R4T4zu15ccvo7zSg_m3g-mwvf')}catch(e){say('接続ライブラリを読み込めません。再読み込みしてください。')}
+async function rpc(name,args){const {data,error}=await db.rpc(name,args);if(error)throw error;return data}
+async function auth(){if(!db)throw Error('接続ライブラリ未読込');const {data,error}=await db.auth.getSession();if(error)throw error;if(!data.session){const r=await db.auth.signInAnonymously();if(r.error)throw r.error}}
+function render(d){$('code').textContent=d.room_code;$('status').textContent=(d.is_dealer?'あなたはディーラー':'あなたはプレイヤー')+' ／ '+(d.status==='waiting'?'参加者待機中':d.status);const list=d.players||[];$('count').textContent='参加者 '+list.length+' / 7';$('players').replaceChildren();for(const p of list){const li=document.createElement('li');li.textContent=(p.is_dealer?'♛ ':'')+p.nickname+(p.is_me?'（あなた）':'')+' — '+Number(p.balance).toLocaleString()+' PT';$('players').append(li)}}
+async function refresh(){const code=active;if(!code)return;try{const d=await rpc('get_room',{p_code:code});if(active===code){render(d);await raceRefresh(code,d);say('')}}catch(e){if(active===code)say('更新失敗：'+e.message)}}
+async function enter(create){if(busy)return;const nick=$('nick').value.trim(),code=$('room').value.trim();if(!nick||nick.length>20)return say('名前を1〜20文字で入力してください');if(!create&&!/^\d{6}$/.test(code))return say('6桁の数字を入力してください');busy=true;$('create').disabled=$('join').disabled=true;say('接続中…');try{await auth();let c=code;if(create)c=await rpc('create_room',{p_nickname:nick});else await rpc('join_room',{p_code:code,p_nickname:nick});const d=await rpc('get_room',{p_code:c});active=c;render(d);$('home').hidden=true;$('lobby').hidden=false;clearInterval(timer);timer=setInterval(refresh,4000);say('');await raceRefresh(c,d)}catch(e){say('接続失敗：'+e.message)}finally{busy=false;$('create').disabled=$('join').disabled=false}}
+$('create').onclick=()=>enter(true);$('join').onclick=()=>enter(false);$('back').onclick=()=>{active='';clearInterval(timer);$('lobby').hidden=true;$('arena').hidden=true;$('home').hidden=false;say('')};$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(active);say('コピーしました')}catch(e){say('画面のコードを手動でコピーしてください')}};
+
+let cards=[],race=null,working=false,reading=false,request=null;
+const rs=s=>$('raceMsg').textContent=s;
+const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
+const option=(v,t)=>{const n=node('option',t);n.value=v;return n};
+for(const e of ['草原','火山','雪原','魔境の森','天空神殿','虚無領域']) $('environment').append(option(e,e));
+$('mode').onchange=()=>$('custom').hidden=$('mode').value==='random';
+async function raceRefresh(code,room){
+ if(reading||working)return;reading=true;
+ try{
+ if(!cards.length){cards=await rpc('get_arcanum_cards',{});$('choices').replaceChildren();for(const c of cards){const l=node('label','');const x=document.createElement('input');x.type='checkbox';x.value=c.id;l.append(x,document.createTextNode(c.name+' / '+c.rarity));$('choices').append(l)}}
+ const r=await rpc('get_arcanum_race',{p_code:code});
+ const odds=r&&r.status!=='cancelled'?await rpc('get_arcanum_odds',{p_race_id:r.id}):[];
+ if(active!==code)return;
+ race=r;$('arena').hidden=false;
+ const open=r&&['betting','locked','racing'].includes(r.status);
+ $('setup').hidden=!room.is_dealer||!!open;
+ $('start').hidden=!room.is_dealer||!open;
+ $('betPanel').hidden=room.is_dealer||!r||r.status!=='betting';
+ $('raceTitle').textContent=r?'第'+r.round_number+'レース / '+({betting:'受付中',locked:'締切',racing:'進行中',finished:'終了',cancelled:'中止'}[r.status]||r.status):'開催待ち';
+ $('conditions').textContent=r?[r.distance+'m',r.environment,r.weather,({stable:'堅実',normal:'標準',wild:'波乱',chaos:'大波乱'}[r.volatility]||r.volatility)].join(' / '):'';
+ $('entries').replaceChildren();$('results').replaceChildren();
+ const old=$('pick').value;$('pick').replaceChildren();
+ for(const e of r?.entries||[]){const c=cards.find(c=>c.id===e.card_id)||{};const o=(odds||[]).find(o=>o.card_id===e.card_id)||{};const box=node('div','');box.className='entry';const rate=node('span',o.live_odds!=null?Number(o.live_odds).toFixed(1)+'倍':'—');rate.className='odds';box.append(rate,node('strong',e.lane+'枠 '+e.name),node('p',e.rarity+' / '+e.condition+' / '+e.running_style),node('small','基礎レート '+e.base_rate+' → 今回 '+(o.race_rate??'—')+' / SPD '+(c.spd??'—')+' / ACC '+(c.acc??'—')+' / STA '+(c.sta??'—')),node('p','スキル：'+(c.skill_name??'—')));$('entries').append(box);$('pick').append(option(e.card_id,e.lane+'枠 '+e.name));}
+ if([...$('pick').options].some(o=>o.value===old))$('pick').value=old;
+ if(r?.status==='finished'){ $('results').append(node('h3','最終順位'));for(const x of r.results||[]){$('results').append(node('p',x.rank+'位 '+(r.entries.find(e=>e.card_id===x.card_id)?.name||x.card_id)))}}
+ }catch(e){rs('レース取得失敗：'+e.message)}finally{reading=false}
 }
-main{max-width:480px;margin:auto}
-header{text-align:center;padding:25px 0}
-h1{
-font:36px Georgia,serif;
-letter-spacing:6px;
-color:#dfc18a;
-margin:12px 0
-}
-small,label{color:#c1ad89}
-section{
-border:1px solid #63543b;
-border-radius:16px;
-padding:20px;
-background:#171720
-}
-input,button{
-width:100%;
-padding:14px;
-margin:8px 0;
-border-radius:8px;
-font:inherit
-}
-input{
-background:#101018;
-color:white;
-border:1px solid #63543b
-}
-button{
-background:#c9ab70;
-color:#18140e;
-border:0;
-font-weight:bold;
-cursor:pointer
-}
-button.alt{
-background:transparent;
-color:#dfc18a;
-border:1px solid #c9ab70
-}
-button:disabled{opacity:.5}
-p{overflow-wrap:anywhere}
-li{
-padding:12px 0;
-border-bottom:1px solid #40382c;
-list-style:none
-}
-ul{padding:0}
-#code{
-font-size:32px;
-letter-spacing:7px;
-text-align:center;
-color:#dfc18a
-}
-#msg{color:#f2c997;min-height:24px}
-[hidden]{display:none!important}
-</style>
-</head>
-<body>
-<main>
-<header>
-<div style="font-size:48px;color:#dfc18a">✧</div>
-<h1>ARCANUM</h1>
-<small>ONLINE CARD ARENA</small>
-</header>
+async function action(fn){if(working||reading||!active)return;working=true;const code=active;for(const id of ['makeRace','bet','start','back'])$(id).disabled=true;try{await fn();}catch(e){rs('操作失敗：'+e.message)}finally{working=false;for(const id of ['makeRace','bet','start','back'])$(id).disabled=false;if(active===code)await refresh()}}
+$('makeRace').onclick=()=>action(async()=>{const mode=$('mode').value;const args={p_code:active,p_mode:mode};if(mode==='host'){const ids=[...$('choices').querySelectorAll('input:checked')].map(x=>Number(x.value));if(ids.length!==6)throw Error('カードを6枚選択してください');Object.assign(args,{p_distance:Number($('distance').value),p_environment:$('environment').value,p_card_ids:ids})}await rpc('create_arcanum_race',args);rs('レースを作成しました')});
+$('bet').onclick=()=>action(async()=>{if(race?.status!=='betting')throw Error('受付終了');const amount=Number($('amount').value),card=Number($('pick').value);if(!Number.isInteger(amount)||amount<1||amount>2147483647||!card)throw Error('カードと正の整数PTを指定してください');const key=[race.id,card,amount].join(':');if(request&&request.key!==key)throw Error('前回の送信結果が不明です。同じカードとPTで再試行してください');if(!confirm($('pick').selectedOptions[0].textContent+' に '+amount+' PTをベットしますか？'))return;request=request||{key,id:crypto.randomUUID()};try{await rpc('place_arcanum_bet',{p_race_id:race.id,p_card_id:card,p_amount:amount,p_request_id:request.id});request=null;$('amount').value='';rs('ベットを受け付けました')}catch(e){if(e.code)request=null;throw e}});
+$('start').onclick=()=>action(async()=>{if(!race||!confirm('受付を締め切り、レースを開始しますか？'))return;await rpc('start_arcanum_race',{p_race_id:race.id});rs('レース終了・精算完了')});
+</script></body></html>
 
-<section id="home">
-<label for="nick">PLAYER NAME</label>
-<input id="nick" maxlength="20" placeholder="ニックネーム">
-<button id="create">ルームを作成する</button>
-<p style="text-align:center">OR</p>
-<label for="room">ROOM CODE</label>
-<input id="room" inputmode="numeric" maxlength="6" placeholder="6桁のコード">
-<button class="alt" id="join">ルームに参加する</button>
-<small>最大7人・換金不可のゲーム内ポイント</small>
-</section>
-
-<section id="lobby" hidden>
-<small>ROOM CODE</small>
-<div id="code"></div>
-<button class="alt" id="copy">コードをコピー</button>
-<p id="status"></p>
-<h3 id="count"></h3>
-<ul id="players"></ul>
-<button class="alt" id="back">ロビー表示を閉じる</button>
-<small>閉じても参加枠は残ります。ゲーム開始機能は今後追加予定。</small>
-</section>
-
-<p id="msg" role="status"></p>
-</main>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-const $=id=>document.getElementById(id);
-let db,active='',timer,busy=false;
-const say=s=>$('msg').textContent=s;
-
-try{
-db=supabase.createClient(
-'https://yxzhkjmissfiqoxokurp.supabase.co',
-'sb_publishable_bvpIO8R4T4zu15ccvo7zSg_m3g-mwvf'
-)
-}catch(e){
-say('接続ライブラリを読み込めません。再読み込みしてください。')
-}
-
-async function rpc(name,args){
-const {data,error}=await db.rpc(name,args);
-if(error)throw error;
-return data
-}
-
-async function auth(){
-if(!db)throw Error('接続ライブラリ未読込');
-const {data,error}=await db.auth.getSession();
-if(error)throw error;
-if(!data.session){
-const r=await db.auth.signInAnonymously();
-if(r.error)throw r.error
-}
-}
-
-function render(d){
-$('code').textContent=d.room_code;
-$('status').textContent=
-(d.is_dealer?'あなたはディーラー':'あなたはプレイヤー')
-+' ／ '+
-(d.status==='waiting'?'参加者待機中':d.status);
-
-const list=d.players||[];
-$('count').textContent='参加者 '+list.length+' / 7';
-$('players').replaceChildren();
-
-for(const p of list){
-const li=document.createElement('li');
-li.textContent=
-(p.is_dealer?'♛ ':'')+
-p.nickname+
-(p.is_me?'（あなた）':'')+
-' — '+Number(p.balance).toLocaleString()+' PT';
-$('players').append(li)
-}
-}
-
-async function refresh(){
-const code=active;
-if(!code)return;
-try{
-const d=await rpc('get_room',{p_code:code});
-if(active===code){
-render(d);
-say('')
-}
-}catch(e){
-if(active===code)say('更新失敗：'+e.message)
-}
-}
-
-async function enter(create){
-if(busy)return;
-
-const nick=$('nick').value.trim();
-const code=$('room').value.trim();
-
-if(!nick||nick.length>20)
-return say('名前を1〜20文字で入力してください');
-
-if(!create&&!/^\d{6}$/.test(code))
-return say('6桁の数字を入力してください');
-
-busy=true;
-$('create').disabled=$('join').disabled=true;
-say('接続中…');
-
-try{
-await auth();
-let c=code;
-
-if(create){
-c=await rpc('create_room',{p_nickname:nick})
-}else{
-await rpc('join_room',{
-p_code:code,
-p_nickname:nick
-})
-}
-
-const d=await rpc('get_room',{p_code:c});
-active=c;
-render(d);
-$('home').hidden=true;
-$('lobby').hidden=false;
-
-clearInterval(timer);
-timer=setInterval(refresh,4000);
-say('')
-
-}catch(e){
-say('接続失敗：'+e.message)
-}finally{
-busy=false;
-$('create').disabled=$('join').disabled=false
-}
-}
-
-$('create').onclick=()=>enter(true);
-$('join').onclick=()=>enter(false);
-
-$('back').onclick=()=>{
-active='';
-clearInterval(timer);
-$('lobby').hidden=true;
-$('home').hidden=false;
-say('')
-};
-
-$('copy').onclick=async()=>{
-try{
-await navigator.clipboard.writeText(active);
-say('コピーしました')
-}catch(e){
-say('画面のコードを手動でコピーしてください')
-}
-};
-</script>
-</body>
-</html>
