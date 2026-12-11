@@ -1,0 +1,182 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARCANUM</title>
+<style>
+*{box-sizing:border-box}
+body{
+background:radial-gradient(ellipse at top,#303044,#10131d 80%);
+color:#eee5d5;
+font-family:system-ui,sans-serif;
+margin:0;padding:24px 16px;
+min-height:100vh;
+}
+main{max-width:600px;margin:auto}
+h1{
+font-family:Georgia,serif;
+text-align:center;
+letter-spacing:6px;
+color:#dfc18a;
+font-size:36px;
+}
+.sub{text-align:center;color:#aaa;font-size:12px;letter-spacing:3px}
+.panel{
+background:#ffffff08;
+border:1px solid #887650;
+border-radius:14px;
+padding:20px;margin:20px 0;
+}
+button,select{
+width:100%;padding:14px;
+border-radius:8px;
+font-size:16px;
+margin:8px 0;
+}
+button{
+background:#d5b67b;
+color:#171b26;
+border:0;font-weight:bold;
+}
+button:disabled{opacity:.4}
+select{background:#242a38;color:white;border:1px solid #887650}
+.card{
+background:#252b39;
+border:1px solid #887650;
+border-radius:9px;
+padding:12px;margin:8px 0;
+}
+.track{
+height:12px;
+background:#10131d;
+border-radius:8px;
+overflow:hidden;
+margin-top:8px;
+}
+.bar{
+height:100%;
+background:#d5b67b;
+transition:width .2s;
+}
+small{color:#aaa}
+#result{text-align:center;color:#dfc18a;font-size:22px}
+</style>
+</head>
+<body>
+<main>
+<h1>ARCANUM</h1>
+<p class="sub">THE MYTHICAL ARENA</p>
+<div class="panel">
+<h2>幻獣闘技場</h2>
+<p>神々と幻獣の運命を予想せよ。</p>
+<p>所持ポイント：<b id="balance">10000</b> PT</p>
+<select id="mode">
+<option value="race">RACE — 疾走戦</option>
+<option value="battle">BATTLE — 生存戦</option>
+</select>
+<button id="prepare">出場者を決定</button>
+</div>
+<div id="arena"></div>
+<div id="controls" hidden class="panel">
+<p>勝者を予想する</p>
+<select id="pick"></select>
+<select id="bet">
+<option value="100">100 PT</option>
+<option value="300">300 PT</option>
+<option value="500">500 PT</option>
+<option value="1000">1000 PT</option>
+</select>
+<button id="start">競技開始</button>
+</div>
+<div id="result"></div>
+<p class="sub">VERSION 0.1 / PROTOTYPE</p>
+</main>
+<script>
+const names=[
+"ゼウス","アテナ","ヘルメス","クロノス",
+"ルシファー","ベルゼブブ","アスモデウス","ディアボロ",
+"バハムート","リヴァイアサン","ニーズヘッグ","ファフニール",
+"フェンリル","グリフォン","ケルベロス","ベヒーモス",
+"ファントム","リーパー","ウィスプ","フェニックス",
+"アーサー","マーリン","シグルド","ジョーカー"
+];
+const $=id=>document.getElementById(id);
+let balance=10000;
+let roster=[],progress=[],power=[],odds=[];
+let mode="race",running=false;
+$("prepare").onclick=()=>{
+if(running)return;
+mode=$("mode").value;
+roster=[...names];
+for(let i=roster.length-1;i>0;i--){
+let j=Math.floor(Math.random()*(i+1));
+[roster[i],roster[j]]=[roster[j],roster[i]];
+}
+roster=roster.slice(0,6);
+power=roster.map(()=>0.7+Math.random()*0.6);
+let total=power.reduce((a,b)=>a+b,0);
+odds=power.map(p=>Math.round(total/p*9)/10);
+progress=roster.map(()=>mode==="race"?0:100);
+$("arena").innerHTML=roster.map((n,i)=>
+`<div class="card">
+${i+1}枠　${n}
+<small>　${odds[i]}倍</small>
+<div class="track">
+<div class="bar" id="bar${i}" style="width:${progress[i]}%"></div>
+</div></div>`).join("");
+$("pick").innerHTML=roster.map((n,i)=>
+`<option value="${i}">${n}</option>`).join("");
+$("controls").hidden=false;
+$("start").disabled=false;
+$("result").textContent="";
+};
+$("start").onclick=()=>{
+if(running)return;
+let bet=Number($("bet").value);
+let pick=Number($("pick").value);
+if(bet>balance){
+alert("ポイントが不足しています");
+return;
+}
+running=true;
+balance-=bet;
+$("balance").textContent=balance;
+$("start").disabled=true;
+$("prepare").disabled=true;
+$("mode").disabled=true;
+let timer=setInterval(()=>{
+let winner=-1;
+if(mode==="race"){
+let crossings=[];
+progress=progress.map((p,i)=>{
+let inc=Math.random()*7*power[i];
+if(p+inc>=100)crossings.push({i,t:(100-p)/inc});
+return Math.min(100,p+inc);
+});
+crossings.sort((a,b)=>a.t-b.t);
+if(crossings.length)winner=crossings[0].i;
+}else{
+let alive=progress.map((p,i)=>p>0?i:-1).filter(i=>i>=0);
+let hit=alive[Math.floor(Math.random()*alive.length)];
+progress[hit]=Math.max(0,progress[hit]-Math.random()*20/power[hit]);
+alive=progress.map((p,i)=>p>0?i:-1).filter(i=>i>=0);
+if(alive.length===1)winner=alive[0];
+}
+progress.forEach((p,i)=>$("bar"+i).style.width=p+"%");
+if(winner>=0){
+clearInterval(timer);
+running=false;
+let payout=winner===pick?Math.round(bet*odds[pick]):0;
+balance+=payout;
+$("balance").textContent=balance;
+$("result").textContent="勝者："+roster[winner]+" ／ 配当 "+payout+" PT";
+$("prepare").disabled=false;
+$("mode").disabled=false;
+}
+},200);
+};
+</script>
+</body>
+</html>
