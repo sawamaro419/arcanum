@@ -1,181 +1,241 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ARCANUM</title>
 <style>
 *{box-sizing:border-box}
 body{
-background:radial-gradient(ellipse at top,#303044,#10131d 80%);
+margin:0;
+background:radial-gradient(ellipse at top,#303044,#101018 65%);
 color:#eee5d5;
-font-family:system-ui,sans-serif;
-margin:0;padding:24px 16px;
+font:16px system-ui,sans-serif;
 min-height:100vh;
+padding:24px 18px
 }
-main{max-width:600px;margin:auto}
+main{max-width:480px;margin:auto}
+header{text-align:center;padding:25px 0}
 h1{
-font-family:Georgia,serif;
-text-align:center;
+font:36px Georgia,serif;
 letter-spacing:6px;
 color:#dfc18a;
-font-size:36px;
+margin:12px 0
 }
-.sub{text-align:center;color:#aaa;font-size:12px;letter-spacing:3px}
-.panel{
-background:#ffffff08;
-border:1px solid #887650;
-border-radius:14px;
-padding:20px;margin:20px 0;
+small,label{color:#c1ad89}
+section{
+border:1px solid #63543b;
+border-radius:16px;
+padding:20px;
+background:#171720
 }
-button,select{
-width:100%;padding:14px;
-border-radius:8px;
-font-size:16px;
+input,button{
+width:100%;
+padding:14px;
 margin:8px 0;
+border-radius:8px;
+font:inherit
+}
+input{
+background:#101018;
+color:white;
+border:1px solid #63543b
 }
 button{
-background:#d5b67b;
-color:#171b26;
-border:0;font-weight:bold;
+background:#c9ab70;
+color:#18140e;
+border:0;
+font-weight:bold;
+cursor:pointer
 }
-button:disabled{opacity:.4}
-select{background:#242a38;color:white;border:1px solid #887650}
-.card{
-background:#252b39;
-border:1px solid #887650;
-border-radius:9px;
-padding:12px;margin:8px 0;
+button.alt{
+background:transparent;
+color:#dfc18a;
+border:1px solid #c9ab70
 }
-.track{
-height:12px;
-background:#10131d;
-border-radius:8px;
-overflow:hidden;
-margin-top:8px;
+button:disabled{opacity:.5}
+p{overflow-wrap:anywhere}
+li{
+padding:12px 0;
+border-bottom:1px solid #40382c;
+list-style:none
 }
-.bar{
-height:100%;
-background:#d5b67b;
-transition:width .2s;
+ul{padding:0}
+#code{
+font-size:32px;
+letter-spacing:7px;
+text-align:center;
+color:#dfc18a
 }
-small{color:#aaa}
-#result{text-align:center;color:#dfc18a;font-size:22px}
+#msg{color:#f2c997;min-height:24px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main>
+<header>
+<div style="font-size:48px;color:#dfc18a">✧</div>
 <h1>ARCANUM</h1>
-<p class="sub">THE MYTHICAL ARENA</p>
-<div class="panel">
-<h2>幻獣闘技場</h2>
-<p>神々と幻獣の運命を予想せよ。</p>
-<p>所持ポイント：<b id="balance">10000</b> PT</p>
-<select id="mode">
-<option value="race">RACE — 疾走戦</option>
-<option value="battle">BATTLE — 生存戦</option>
-</select>
-<button id="prepare">出場者を決定</button>
-</div>
-<div id="arena"></div>
-<div id="controls" hidden class="panel">
-<p>勝者を予想する</p>
-<select id="pick"></select>
-<select id="bet">
-<option value="100">100 PT</option>
-<option value="300">300 PT</option>
-<option value="500">500 PT</option>
-<option value="1000">1000 PT</option>
-</select>
-<button id="start">競技開始</button>
-</div>
-<div id="result"></div>
-<p class="sub">VERSION 0.1 / PROTOTYPE</p>
+<small>ONLINE CARD ARENA</small>
+</header>
+
+<section id="home">
+<label for="nick">PLAYER NAME</label>
+<input id="nick" maxlength="20" placeholder="ニックネーム">
+<button id="create">ルームを作成する</button>
+<p style="text-align:center">OR</p>
+<label for="room">ROOM CODE</label>
+<input id="room" inputmode="numeric" maxlength="6" placeholder="6桁のコード">
+<button class="alt" id="join">ルームに参加する</button>
+<small>最大7人・換金不可のゲーム内ポイント</small>
+</section>
+
+<section id="lobby" hidden>
+<small>ROOM CODE</small>
+<div id="code"></div>
+<button class="alt" id="copy">コードをコピー</button>
+<p id="status"></p>
+<h3 id="count"></h3>
+<ul id="players"></ul>
+<button class="alt" id="back">ロビー表示を閉じる</button>
+<small>閉じても参加枠は残ります。ゲーム開始機能は今後追加予定。</small>
+</section>
+
+<p id="msg" role="status"></p>
 </main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const names=[
-"ゼウス","アテナ","ヘルメス","クロノス",
-"ルシファー","ベルゼブブ","アスモデウス","ディアボロ",
-"バハムート","リヴァイアサン","ニーズヘッグ","ファフニール",
-"フェンリル","グリフォン","ケルベロス","ベヒーモス",
-"ファントム","リーパー","ウィスプ","フェニックス",
-"アーサー","マーリン","シグルド","ジョーカー"
-];
 const $=id=>document.getElementById(id);
-let balance=10000;
-let roster=[],progress=[],power=[],odds=[];
-let mode="race",running=false;
-$("prepare").onclick=()=>{
-if(running)return;
-mode=$("mode").value;
-roster=[...names];
-for(let i=roster.length-1;i>0;i--){
-let j=Math.floor(Math.random()*(i+1));
-[roster[i],roster[j]]=[roster[j],roster[i]];
+let db,active='',timer,busy=false;
+const say=s=>$('msg').textContent=s;
+
+try{
+db=supabase.createClient(
+'https://yxzhkjmissfiqoxokurp.supabase.co',
+'sb_publishable_bvpIO8R4T4zu15ccvo7zSg_m3g-mwvf'
+)
+}catch(e){
+say('接続ライブラリを読み込めません。再読み込みしてください。')
 }
-roster=roster.slice(0,6);
-power=roster.map(()=>0.7+Math.random()*0.6);
-let total=power.reduce((a,b)=>a+b,0);
-odds=power.map(p=>Math.round(total/p*9)/10);
-progress=roster.map(()=>mode==="race"?0:100);
-$("arena").innerHTML=roster.map((n,i)=>
-`<div class="card">
-${i+1}枠　${n}
-<small>　${odds[i]}倍</small>
-<div class="track">
-<div class="bar" id="bar${i}" style="width:${progress[i]}%"></div>
-</div></div>`).join("");
-$("pick").innerHTML=roster.map((n,i)=>
-`<option value="${i}">${n}</option>`).join("");
-$("controls").hidden=false;
-$("start").disabled=false;
-$("result").textContent="";
-};
-$("start").onclick=()=>{
-if(running)return;
-let bet=Number($("bet").value);
-let pick=Number($("pick").value);
-if(bet>balance){
-alert("ポイントが不足しています");
-return;
+
+async function rpc(name,args){
+const {data,error}=await db.rpc(name,args);
+if(error)throw error;
+return data
 }
-running=true;
-balance-=bet;
-$("balance").textContent=balance;
-$("start").disabled=true;
-$("prepare").disabled=true;
-$("mode").disabled=true;
-let timer=setInterval(()=>{
-let winner=-1;
-if(mode==="race"){
-let crossings=[];
-progress=progress.map((p,i)=>{
-let inc=Math.random()*7*power[i];
-if(p+inc>=100)crossings.push({i,t:(100-p)/inc});
-return Math.min(100,p+inc);
-});
-crossings.sort((a,b)=>a.t-b.t);
-if(crossings.length)winner=crossings[0].i;
+
+async function auth(){
+if(!db)throw Error('接続ライブラリ未読込');
+const {data,error}=await db.auth.getSession();
+if(error)throw error;
+if(!data.session){
+const r=await db.auth.signInAnonymously();
+if(r.error)throw r.error
+}
+}
+
+function render(d){
+$('code').textContent=d.room_code;
+$('status').textContent=
+(d.is_dealer?'あなたはディーラー':'あなたはプレイヤー')
++' ／ '+
+(d.status==='waiting'?'参加者待機中':d.status);
+
+const list=d.players||[];
+$('count').textContent='参加者 '+list.length+' / 7';
+$('players').replaceChildren();
+
+for(const p of list){
+const li=document.createElement('li');
+li.textContent=
+(p.is_dealer?'♛ ':'')+
+p.nickname+
+(p.is_me?'（あなた）':'')+
+' — '+Number(p.balance).toLocaleString()+' PT';
+$('players').append(li)
+}
+}
+
+async function refresh(){
+const code=active;
+if(!code)return;
+try{
+const d=await rpc('get_room',{p_code:code});
+if(active===code){
+render(d);
+say('')
+}
+}catch(e){
+if(active===code)say('更新失敗：'+e.message)
+}
+}
+
+async function enter(create){
+if(busy)return;
+
+const nick=$('nick').value.trim();
+const code=$('room').value.trim();
+
+if(!nick||nick.length>20)
+return say('名前を1〜20文字で入力してください');
+
+if(!create&&!/^\d{6}$/.test(code))
+return say('6桁の数字を入力してください');
+
+busy=true;
+$('create').disabled=$('join').disabled=true;
+say('接続中…');
+
+try{
+await auth();
+let c=code;
+
+if(create){
+c=await rpc('create_room',{p_nickname:nick})
 }else{
-let alive=progress.map((p,i)=>p>0?i:-1).filter(i=>i>=0);
-let hit=alive[Math.floor(Math.random()*alive.length)];
-progress[hit]=Math.max(0,progress[hit]-Math.random()*20/power[hit]);
-alive=progress.map((p,i)=>p>0?i:-1).filter(i=>i>=0);
-if(alive.length===1)winner=alive[0];
+await rpc('join_room',{
+p_code:code,
+p_nickname:nick
+})
 }
-progress.forEach((p,i)=>$("bar"+i).style.width=p+"%");
-if(winner>=0){
+
+const d=await rpc('get_room',{p_code:c});
+active=c;
+render(d);
+$('home').hidden=true;
+$('lobby').hidden=false;
+
 clearInterval(timer);
-running=false;
-let payout=winner===pick?Math.round(bet*odds[pick]):0;
-balance+=payout;
-$("balance").textContent=balance;
-$("result").textContent="勝者："+roster[winner]+" ／ 配当 "+payout+" PT";
-$("prepare").disabled=false;
-$("mode").disabled=false;
+timer=setInterval(refresh,4000);
+say('')
+
+}catch(e){
+say('接続失敗：'+e.message)
+}finally{
+busy=false;
+$('create').disabled=$('join').disabled=false
 }
-},200);
+}
+
+$('create').onclick=()=>enter(true);
+$('join').onclick=()=>enter(false);
+
+$('back').onclick=()=>{
+active='';
+clearInterval(timer);
+$('lobby').hidden=true;
+$('home').hidden=false;
+say('')
+};
+
+$('copy').onclick=async()=>{
+try{
+await navigator.clipboard.writeText(active);
+say('コピーしました')
+}catch(e){
+say('画面のコードを手動でコピーしてください')
+}
 };
 </script>
 </body>
